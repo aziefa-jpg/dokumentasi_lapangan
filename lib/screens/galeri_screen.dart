@@ -7,6 +7,8 @@ import '../widgets/empty_state.dart';
 import '../widgets/foto_card.dart';
 import 'detail_foto_screen.dart';
 
+enum UrutanFoto { terbaru, terlama, judulAZ, judulZA }
+
 class GaleriScreen extends StatefulWidget {
   const GaleriScreen({super.key});
 
@@ -15,9 +17,44 @@ class GaleriScreen extends StatefulWidget {
 }
 
 class _GaleriScreenState extends State<GaleriScreen> {
-  // Latihan 2: State lokal untuk menyimpan ID foto yang dipilih
+  // State Latihan 2: Seleksi banyak foto
   final Set<String> _idTerpilih = {};
   bool get _modeSeleksi => _idTerpilih.isNotEmpty;
+
+  // State Latihan 3: Filter & pengurutan
+  final TextEditingController _pencarianController = TextEditingController();
+  String _kataKunci = '';
+  UrutanFoto _urutanSaatIni = UrutanFoto.terbaru;
+
+  @override
+  void dispose() {
+    _pencarianController.dispose();
+    super.dispose();
+  }
+
+  /// Menyalin, menyaring, dan mengurutkan daftar foto tanpa mengubah data asli di provider
+  List<FotoDokumentasi> _saringDanUrutkan(List<FotoDokumentasi> asli) {
+    final kata = _kataKunci.trim().toLowerCase();
+    final hasil = asli.where((foto) {
+      if (kata.isEmpty) return true;
+      return foto.judul.toLowerCase().contains(kata);
+    }).toList();
+
+    hasil.sort((a, b) {
+      switch (_urutanSaatIni) {
+        case UrutanFoto.terbaru:
+          return b.waktuAmbil.compareTo(a.waktuAmbil);
+        case UrutanFoto.terlama:
+          return a.waktuAmbil.compareTo(b.waktuAmbil);
+        case UrutanFoto.judulAZ:
+          return a.judul.toLowerCase().compareTo(b.judul.toLowerCase());
+        case UrutanFoto.judulZA:
+          return b.judul.toLowerCase().compareTo(a.judul.toLowerCase());
+      }
+    });
+
+    return hasil;
+  }
 
   void _alihSeleksi(String id) {
     setState(() {
@@ -61,30 +98,94 @@ class _GaleriScreenState extends State<GaleriScreen> {
                   onPressed: () => _konfirmasiHapusBanyak(context),
                 ),
               ]
-            : null,
+            : [
+                // Latihan 3: PopupMenuButton pengurutan
+                PopupMenuButton<UrutanFoto>(
+                  icon: const Icon(Icons.sort),
+                  tooltip: 'Urutkan foto',
+                  onSelected: (nilai) => setState(() => _urutanSaatIni = nilai),
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(
+                      value: UrutanFoto.terbaru,
+                      child: Text('Waktu: Terbaru'),
+                    ),
+                    PopupMenuItem(
+                      value: UrutanFoto.terlama,
+                      child: Text('Waktu: Terlama'),
+                    ),
+                    PopupMenuItem(
+                      value: UrutanFoto.judulAZ,
+                      child: Text('Judul: A - Z'),
+                    ),
+                    PopupMenuItem(
+                      value: UrutanFoto.judulZA,
+                      child: Text('Judul: Z - A'),
+                    ),
+                  ],
+                ),
+              ],
       ),
       body: Consumer<DokumentasiProvider>(
         builder: (context, provider, child) {
           if (provider.kosong) return const EmptyState();
 
-          return GridView.builder(
-            padding: const EdgeInsets.all(16),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 0.85,
-            ),
-            itemCount: provider.daftarFoto.length,
-            itemBuilder: (context, indeks) {
-              final foto = provider.daftarFoto[indeks];
-              return _itemGaleri(context, provider, foto);
-            },
+          final daftarTampil = _saringDanUrutkan(provider.daftarFoto);
+
+          return Column(
+            children: [
+              // Latihan 3: Input pencarian real-time
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: TextField(
+                  controller: _pencarianController,
+                  decoration: InputDecoration(
+                    hintText: 'Cari judul foto...',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _kataKunci.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              _pencarianController.clear();
+                              setState(() => _kataKunci = '');
+                            },
+                          )
+                        : null,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    isDense: true,
+                  ),
+                  onChanged: (nilai) => setState(() => _kataKunci = nilai),
+                ),
+              ),
+              Expanded(
+                child: daftarTampil.isEmpty
+                    ? const Center(
+                        child: Text('Tidak ada foto yang cocok dengan pencarian.'),
+                      )
+                    : GridView.builder(
+                        padding: const EdgeInsets.all(16),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          childAspectRatio: 0.85,
+                        ),
+                        itemCount: daftarTampil.length,
+                        itemBuilder: (context, indeks) {
+                          final foto = daftarTampil[indeks];
+                          return _itemGaleri(context, provider, foto);
+                        },
+                      ),
+              ),
+            ],
           );
         },
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: sedangMemuat ? null : () => _tampilkanPilihanSumber(context),
+        onPressed:
+            sedangMemuat ? null : () => _tampilkanPilihanSumber(context),
         tooltip: 'Tambah foto',
         child: sedangMemuat
             ? const CircularProgressIndicator()
@@ -128,8 +229,11 @@ class _GaleriScreenState extends State<GaleriScreen> {
           }
         },
         onLongPress: () {
-          // Latihan 2: Long press mengaktifkan mode seleksi & menandai foto
-          _alihSeleksi(foto.id);
+          if (_modeSeleksi) {
+            _alihSeleksi(foto.id);
+          } else {
+            _tampilkanOpsi(context, provider, foto);
+          }
         },
       ),
     );
@@ -195,6 +299,106 @@ class _GaleriScreenState extends State<GaleriScreen> {
         SnackBar(content: Text('$jumlah foto berhasil dihapus')),
       );
     }
+  }
+
+  /// Latihan 1: Dialog ubah judul foto
+  Future<void> _dialogUbahJudul(
+    BuildContext context,
+    FotoDokumentasi foto,
+  ) async {
+    final controller = TextEditingController(text: foto.judul);
+    String? pesanError;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setStateDialog) => AlertDialog(
+          title: const Text('Ubah Judul Foto'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: 'Judul foto',
+              errorText: pesanError,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () {
+                final judulBaru = controller.text.trim();
+                if (judulBaru.isEmpty) {
+                  setStateDialog(() => pesanError = 'Judul tidak boleh kosong');
+                  return;
+                }
+                context
+                    .read<DokumentasiProvider>()
+                    .ubahJudul(foto.id, judulBaru);
+                Navigator.of(dialogContext).pop();
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+  }
+
+  void _tampilkanOpsi(
+    BuildContext context,
+    DokumentasiProvider provider,
+    FotoDokumentasi foto,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.visibility),
+              title: const Text('Lihat Detail'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _bukaDetail(context, foto);
+              },
+            ),
+            // Latihan 1: Opsi Ubah Judul
+            ListTile(
+              leading: const Icon(Icons.edit),
+              title: const Text('Ubah Judul'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _dialogUbahJudul(context, foto);
+              },
+            ),
+            // Latihan 2: Opsi Pilih Beberapa Foto
+            ListTile(
+              leading: const Icon(Icons.check_box_outlined),
+              title: const Text('Pilih Foto (Mode Seleksi)'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _alihSeleksi(foto.id);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete),
+              title: const Text('Hapus Foto'),
+              onTap: () async {
+                Navigator.of(sheetContext).pop();
+                final yakin = await _konfirmasiHapus(context, foto);
+                if (yakin) provider.hapusFoto(foto.id);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _tampilkanPilihanSumber(BuildContext context) {
