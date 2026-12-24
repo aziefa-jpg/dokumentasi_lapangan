@@ -24,6 +24,7 @@ class GaleriScreen extends StatelessWidget {
       body: Consumer<DokumentasiProvider>(
         builder: (context, provider, child) {
           if (provider.kosong) return const EmptyState();
+
           return GridView.builder(
             padding: const EdgeInsets.all(16),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -111,6 +112,54 @@ class GaleriScreen extends StatelessWidget {
     return hasil ?? false;
   }
 
+  /// Latihan 1: Dialog untuk mengedit judul foto
+  Future<void> _dialogUbahJudul(
+    BuildContext context,
+    FotoDokumentasi foto,
+  ) async {
+    final controller = TextEditingController(text: foto.judul);
+    String? pesanError;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setStateDialog) => AlertDialog(
+          title: const Text('Ubah Judul Foto'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: 'Judul foto',
+              errorText: pesanError,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () {
+                final judulBaru = controller.text.trim();
+                if (judulBaru.isEmpty) {
+                  setStateDialog(() => pesanError = 'Judul tidak boleh kosong');
+                  return;
+                }
+                context
+                    .read<DokumentasiProvider>()
+                    .ubahJudul(foto.id, judulBaru);
+                Navigator.of(dialogContext).pop();
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+  }
+
   void _tampilkanOpsi(
     BuildContext context,
     DokumentasiProvider provider,
@@ -128,6 +177,15 @@ class GaleriScreen extends StatelessWidget {
               onTap: () {
                 Navigator.of(sheetContext).pop();
                 _bukaDetail(context, foto);
+              },
+            ),
+            // Latihan 1: Opsi Ubah Judul
+            ListTile(
+              leading: const Icon(Icons.edit),
+              title: const Text('Ubah Judul'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _dialogUbahJudul(context, foto);
               },
             ),
             ListTile(
@@ -182,7 +240,6 @@ class GaleriScreen extends StatelessWidget {
         dariKamera ? await mintaIzinKamera() : StatusIzin.diizinkan;
 
     if (!context.mounted) return;
-
     if (status == StatusIzin.ditolak) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
