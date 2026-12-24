@@ -6,6 +6,7 @@ import '../utils/izin_perangkat.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/foto_card.dart';
 import 'detail_foto_screen.dart';
+import 'kamera_preview_screen.dart';
 
 enum UrutanFoto { terbaru, terlama, judulAZ, judulZA }
 
@@ -32,7 +33,6 @@ class _GaleriScreenState extends State<GaleriScreen> {
     super.dispose();
   }
 
-  /// Menyalin, menyaring, dan mengurutkan daftar foto tanpa mengubah data asli di provider
   List<FotoDokumentasi> _saringDanUrutkan(List<FotoDokumentasi> asli) {
     final kata = _kataKunci.trim().toLowerCase();
     final hasil = asli.where((foto) {
@@ -99,7 +99,6 @@ class _GaleriScreenState extends State<GaleriScreen> {
                 ),
               ]
             : [
-                // Latihan 3: PopupMenuButton pengurutan
                 PopupMenuButton<UrutanFoto>(
                   icon: const Icon(Icons.sort),
                   tooltip: 'Urutkan foto',
@@ -133,7 +132,6 @@ class _GaleriScreenState extends State<GaleriScreen> {
 
           return Column(
             children: [
-              // Latihan 3: Input pencarian real-time
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                 child: TextField(
@@ -271,7 +269,6 @@ class _GaleriScreenState extends State<GaleriScreen> {
     return hasil ?? false;
   }
 
-  /// Latihan 2: Dialog konfirmasi hapus banyak foto sekaligus
   Future<void> _konfirmasiHapusBanyak(BuildContext context) async {
     final jumlah = _idTerpilih.length;
     final yakin = await showDialog<bool>(
@@ -301,7 +298,6 @@ class _GaleriScreenState extends State<GaleriScreen> {
     }
   }
 
-  /// Latihan 1: Dialog ubah judul foto
   Future<void> _dialogUbahJudul(
     BuildContext context,
     FotoDokumentasi foto,
@@ -368,7 +364,6 @@ class _GaleriScreenState extends State<GaleriScreen> {
                 _bukaDetail(context, foto);
               },
             ),
-            // Latihan 1: Opsi Ubah Judul
             ListTile(
               leading: const Icon(Icons.edit),
               title: const Text('Ubah Judul'),
@@ -377,7 +372,6 @@ class _GaleriScreenState extends State<GaleriScreen> {
                 _dialogUbahJudul(context, foto);
               },
             ),
-            // Latihan 2: Opsi Pilih Beberapa Foto
             ListTile(
               leading: const Icon(Icons.check_box_outlined),
               title: const Text('Pilih Foto (Mode Seleksi)'),
@@ -414,6 +408,19 @@ class _GaleriScreenState extends State<GaleriScreen> {
               onTap: () {
                 Navigator.of(sheetContext).pop();
                 _tambahFoto(context, dariKamera: true);
+              },
+            ),
+            // Latihan 4: Akses Pratinjau Kamera Langsung
+            ListTile(
+              leading: const Icon(Icons.camera),
+              title: const Text('Kamera Langsung (Live Preview)'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const KameraPreviewScreen(),
+                  ),
+                );
               },
             ),
             ListTile(

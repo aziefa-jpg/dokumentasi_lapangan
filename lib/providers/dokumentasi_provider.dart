@@ -36,6 +36,12 @@ class DokumentasiProvider extends ChangeNotifier {
     }
   }
 
+  /// Latihan 4: Menambah foto langsung dari objek FotoDokumentasi (KameraPreviewScreen)
+  void tambahFoto(FotoDokumentasi foto) {
+    _daftarFoto.insert(0, foto);
+    notifyListeners();
+  }
+
   void hapusFoto(String id) {
     _daftarFoto.removeWhere((foto) => foto.id == id);
     notifyListeners();
