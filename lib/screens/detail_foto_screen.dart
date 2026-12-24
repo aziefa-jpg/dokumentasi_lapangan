@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import '../models/foto_dokumentasi.dart';
 
-/// Layar detail satu foto dokumentasi.
 class DetailFotoScreen extends StatefulWidget {
   const DetailFotoScreen({
     super.key,
@@ -20,6 +19,8 @@ class DetailFotoScreen extends StatefulWidget {
 class _DetailFotoScreenState extends State<DetailFotoScreen> {
   final TransformationController _controller = TransformationController();
   bool _sudahDiperbesar = false;
+  // Latihan 5: Status tampil/sembunyi watermark overlay
+  bool _tampilkanWatermark = true;
 
   @override
   void dispose() {
@@ -52,27 +53,82 @@ class _DetailFotoScreenState extends State<DetailFotoScreen> {
         title: Text(foto.judul),
         backgroundColor: Colors.deepPurple,
         foregroundColor: Colors.white,
+        actions: [
+          // Latihan 5: Tombol untuk menampilkan/menyembunyikan watermark
+          IconButton(
+            icon: Icon(
+              _tampilkanWatermark ? Icons.visibility_off : Icons.visibility,
+            ),
+            tooltip: _tampilkanWatermark
+                ? 'Sembunyikan watermark'
+                : 'Tampilkan watermark',
+            onPressed: () {
+              setState(() => _tampilkanWatermark = !_tampilkanWatermark);
+            },
+          ),
+        ],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: GestureDetector(
-              onDoubleTap: _alihZoom,
-              child: InteractiveViewer(
-                transformationController: _controller,
-                minScale: 1,
-                maxScale: 4,
-                child: Image.file(
-                  File(pathFoto),
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) {
-                    return const Center(
-                      child: Icon(Icons.broken_image, size: 64),
-                    );
-                  },
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                GestureDetector(
+                  onDoubleTap: _alihZoom,
+                  child: InteractiveViewer(
+                    transformationController: _controller,
+                    minScale: 1,
+                    maxScale: 4,
+                    child: Image.file(
+                      File(pathFoto),
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) {
+                        return const Center(
+                          child: Icon(Icons.broken_image, size: 64),
+                        );
+                      },
+                    ),
+                  ),
                 ),
-              ),
+                // Latihan 5: Overlay watermark di bagian bawah foto
+                if (_tampilkanWatermark)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      color: Colors.black54,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            foto.judul,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Diambil pada ${_formatWaktu(foto.waktuAmbil)}',
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           Padding(
