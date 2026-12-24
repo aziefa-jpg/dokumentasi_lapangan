@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import '../models/foto_dokumentasi.dart';
 import '../services/kamera_service.dart';
 
-/// State galeri foto dokumentasi.
 class DokumentasiProvider extends ChangeNotifier {
   DokumentasiProvider({KameraService? kameraService})
       : _kameraService = kameraService ?? KameraService();
@@ -42,6 +41,13 @@ class DokumentasiProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Latihan 2: Menghapus banyak foto sekaligus berdasarkan kumpulan ID
+  void hapusBanyak(Set<String> ids) {
+    _daftarFoto.removeWhere((foto) => ids.contains(foto.id));
+    notifyListeners();
+  }
+
+  /// Latihan 1: Mengganti judul foto
   void ubahJudul(String id, String judulBaru) {
     final indeks = _daftarFoto.indexWhere((foto) => foto.id == id);
     if (indeks == -1) return;

@@ -7,9 +7,31 @@ import '../widgets/empty_state.dart';
 import '../widgets/foto_card.dart';
 import 'detail_foto_screen.dart';
 
-/// Layar utama: galeri foto dokumentasi lapangan.
-class GaleriScreen extends StatelessWidget {
+class GaleriScreen extends StatefulWidget {
   const GaleriScreen({super.key});
+
+  @override
+  State<GaleriScreen> createState() => _GaleriScreenState();
+}
+
+class _GaleriScreenState extends State<GaleriScreen> {
+  // Latihan 2: State lokal untuk menyimpan ID foto yang dipilih
+  final Set<String> _idTerpilih = {};
+  bool get _modeSeleksi => _idTerpilih.isNotEmpty;
+
+  void _alihSeleksi(String id) {
+    setState(() {
+      if (_idTerpilih.contains(id)) {
+        _idTerpilih.remove(id);
+      } else {
+        _idTerpilih.add(id);
+      }
+    });
+  }
+
+  void _batalSeleksi() {
+    setState(() => _idTerpilih.clear());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -17,9 +39,29 @@ class GaleriScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Dokumentasi Lapangan'),
         backgroundColor: Colors.deepPurple,
         foregroundColor: Colors.white,
+        leading: _modeSeleksi
+            ? IconButton(
+                icon: const Icon(Icons.close),
+                tooltip: 'Batal seleksi',
+                onPressed: _batalSeleksi,
+              )
+            : null,
+        title: Text(
+          _modeSeleksi
+              ? '${_idTerpilih.length} terpilih'
+              : 'Dokumentasi Lapangan',
+        ),
+        actions: _modeSeleksi
+            ? [
+                IconButton(
+                  icon: const Icon(Icons.delete),
+                  tooltip: 'Hapus terpilih',
+                  onPressed: () => _konfirmasiHapusBanyak(context),
+                ),
+              ]
+            : null,
       ),
       body: Consumer<DokumentasiProvider>(
         builder: (context, provider, child) {
@@ -56,9 +98,12 @@ class GaleriScreen extends StatelessWidget {
     DokumentasiProvider provider,
     FotoDokumentasi foto,
   ) {
+    final terpilih = _idTerpilih.contains(foto.id);
+
     return Dismissible(
       key: ValueKey(foto.id),
-      direction: DismissDirection.endToStart,
+      direction:
+          _modeSeleksi ? DismissDirection.none : DismissDirection.endToStart,
       background: Container(
         color: Colors.red,
         alignment: Alignment.centerRight,
@@ -74,8 +119,18 @@ class GaleriScreen extends StatelessWidget {
       },
       child: FotoCard(
         foto: foto,
-        onTap: () => _bukaDetail(context, foto),
-        onLongPress: () => _tampilkanOpsi(context, provider, foto),
+        terpilih: terpilih,
+        onTap: () {
+          if (_modeSeleksi) {
+            _alihSeleksi(foto.id);
+          } else {
+            _bukaDetail(context, foto);
+          }
+        },
+        onLongPress: () {
+          // Latihan 2: Long press mengaktifkan mode seleksi & menandai foto
+          _alihSeleksi(foto.id);
+        },
       ),
     );
   }
@@ -112,95 +167,34 @@ class GaleriScreen extends StatelessWidget {
     return hasil ?? false;
   }
 
-  /// Latihan 1: Dialog untuk mengedit judul foto
-  Future<void> _dialogUbahJudul(
-    BuildContext context,
-    FotoDokumentasi foto,
-  ) async {
-    final controller = TextEditingController(text: foto.judul);
-    String? pesanError;
-
-    await showDialog<void>(
+  /// Latihan 2: Dialog konfirmasi hapus banyak foto sekaligus
+  Future<void> _konfirmasiHapusBanyak(BuildContext context) async {
+    final jumlah = _idTerpilih.length;
+    final yakin = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setStateDialog) => AlertDialog(
-          title: const Text('Ubah Judul Foto'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            decoration: InputDecoration(
-              labelText: 'Judul foto',
-              errorText: pesanError,
-              border: const OutlineInputBorder(),
-            ),
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus Foto Terpilih'),
+        content: Text('Hapus $jumlah foto yang dipilih dari galeri?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Batal'),
-            ),
-            TextButton(
-              onPressed: () {
-                final judulBaru = controller.text.trim();
-                if (judulBaru.isEmpty) {
-                  setStateDialog(() => pesanError = 'Judul tidak boleh kosong');
-                  return;
-                }
-                context
-                    .read<DokumentasiProvider>()
-                    .ubahJudul(foto.id, judulBaru);
-                Navigator.of(dialogContext).pop();
-              },
-              child: const Text('Simpan'),
-            ),
-          ],
-        ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
       ),
     );
-    controller.dispose();
-  }
 
-  void _tampilkanOpsi(
-    BuildContext context,
-    DokumentasiProvider provider,
-    FotoDokumentasi foto,
-  ) {
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.visibility),
-              title: const Text('Lihat Detail'),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                _bukaDetail(context, foto);
-              },
-            ),
-            // Latihan 1: Opsi Ubah Judul
-            ListTile(
-              leading: const Icon(Icons.edit),
-              title: const Text('Ubah Judul'),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                _dialogUbahJudul(context, foto);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete),
-              title: const Text('Hapus Foto'),
-              onTap: () async {
-                Navigator.of(sheetContext).pop();
-                final yakin = await _konfirmasiHapus(context, foto);
-                if (yakin) provider.hapusFoto(foto.id);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
+    if ((yakin ?? false) && mounted) {
+      context.read<DokumentasiProvider>().hapusBanyak(Set.from(_idTerpilih));
+      setState(() => _idTerpilih.clear());
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$jumlah foto berhasil dihapus')),
+      );
+    }
   }
 
   void _tampilkanPilihanSumber(BuildContext context) {
